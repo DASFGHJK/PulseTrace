@@ -9,6 +9,14 @@
 - [配套本地 MCP](mcp/README.md)：7 个分析工具，加 1 个可选的 USB 导入工具。流量与 SO 分开记录和分析。默认仅读取本地文件，不主动读取手机。
 - [最新测试 APK](https://github.com/DASFGHJK/PulseTrace/releases/latest) · [原生计时头文件](app/src/main/cpp/PulseSo.hpp) · [多线程自测实现](app/src/main/cpp/PulseDemo.cpp)
 
+<p>
+  <img src="docs/images/so-hotspots.png" width="29%" alt="Android 15 原生库实测热点">
+  <img src="docs/images/so-timeline.png" width="29%" alt="按函数名选择后的调用时间线">
+  <img src="docs/images/so-detail.png" width="29%" alt="耗时、CPU 和 P95 详情">
+</p>
+
+**实测（1.1.0）**：Android 15 ARM64 模拟器上从 1.0.0 升级，运行内置原生库并导出 [19 条真实计时记录](tests/native-selftest.csv)。MCP 通过模拟器 ADB 适配器读回，识别出 2 个线程、4 个函数、1 次特意触发的输入校验失败。checksum 的 13 次调用累计耗时 11,586 µs，CPU 10,265 µs；不同设备的耗时会变化。另用 [AOSP 的 Simpleperf 测试数据](https://android.googlesource.com/platform/system/extras/+/refs/heads/main/simpleperf/testdata/perf_display_bitmaps.data) 验证离线转换，Android 查看器和 MCP 均读到 338 个用户态 SO 采样点，涉及 16 个库、6 个线程。尚未在实体手机验证。
+
 ### 快速验证 MCP
 
 Node.js 22+，在项目根目录运行：
