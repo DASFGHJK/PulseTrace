@@ -1,0 +1,15 @@
+﻿mode,elapsed_ms,kind,event,interval_ms,rx_bytes,tx_bytes,rx_packets,tx_packets,wifi_rx,wifi_tx,mobile_rx,mobile_tx,fg_rx,fg_tx,other_state_rx,other_state_tx,metered_rx,metered_tx
+app,0,session,"已开启单应用追踪",,,,,,,,,,,,,,,
+app,18,session,"已建立流量基线",,,,,,,,,,,,,,,
+app,1869,activity,"页面进入前台",,,,,,,,,,,,,,,
+app,10284,activity,"页面暂停",,,,,,,,,,,,,,,
+app,10855,activity,"页面不再可见",,,,,,,,,,,,,,,
+app,16178,traffic,"流量增量",16160,148696,5536,112,103,148696,5536,0,0,148696,5496,0,40,0,0
+app,32340,traffic,"流量增量",16162,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+app,43791,activity,"页面进入前台",,,,,,,,,,,,,,,
+app,48484,traffic,"流量增量",16144,148656,4776,111,84,148656,4776,0,0,148656,4776,0,0,0,0
+app,52038,activity,"页面暂停",,,,,,,,,,,,,,,
+app,52720,activity,"页面不再可见",,,,,,,,,,,,,,,
+app,64638,traffic,"流量增量",16154,0,40,0,1,0,40,0,0,0,0,0,40,0,0
+app,73111,session,"未满一个轮询周期，流量截至最近采样",,,,,,,,,,,,,,,
+app,73111,session,"已停止监控",,,,,,,,,,,,,,,

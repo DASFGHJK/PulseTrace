@@ -1,0 +1,20 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'cn.pulsetrace.mobile'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'cn.pulsetrace.mobile'
+        minSdk 29
+        targetSdk 35
+        versionCode 2
+        versionName '1.1.0'
+    }
+    ndkVersion '27.3.13750724'
+    externalNativeBuild {
+        cmake { path file('src/main/cpp/CMakeLists.txt') }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

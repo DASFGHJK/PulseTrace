@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(pulse_demo LANGUAGES CXX)
+add_library(pulse_demo SHARED PulseDemo.cpp)
+target_compile_features(pulse_demo PUBLIC cxx_std_17)
+target_compile_options(pulse_demo PRIVATE -fno-exceptions -fno-rtti)
+target_link_options(pulse_demo PRIVATE -Wl,-z,max-page-size=16384)

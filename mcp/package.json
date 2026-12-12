@@ -1,0 +1,21 @@
+{
+  "name": "pulsetrace-mcp",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local MCP tools for user-exported PulseTrace Android session files",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "smoke": "node tests/smoke.mjs",
+    "config": "node src/config.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "csv-parse": "7.0.3",
+    "zod": "4.6.7"
+  }
+}
