@@ -1,12 +1,27 @@
-# 流迹 / PulseTrace 1.1.0
+# 流迹 / PulseTrace 1.2.0
 
 原生 Android 流量统计。Android 10（API 29）起，目标 API 35。仅用 Android 公共接口。没有第三方运行库，不需要 Root、VPN、安装证书或无障碍权限。应用自身未声明联网权限。
+
+## 1.2.0：应用联调与线程内核计数
+
+[安装包及下载](https://github.com/DASFGHJK/PulseTrace/releases/latest) · [调试 SDK 接入](docs/debug.md) · [本地 MCP](mcp/README.md) · [Android 实测 CSV](tests/kernel-selftest.csv)
+
+1. 手机「SO 活动 → 应用联调 → 本机实测」。优先进入「内核」页，点 pageAndWait 看当前线程用户态与内核态 CPU、主动与被动切换、次缺页与主缺页，点「查看关联链」回到任务。
+2. 「全部 / 原生 / 失败」查看调用关系、输入与结果项数、字节数和结果码。「请求样例 → 请求」查看桌面回环测试中的 HTTP 503、HTTPS 201，非手机现场联网。「环境」对比 API、ABI 和版本。
+3. 「导入文件」分析自己开发版导出的联调报告。调试 SDK 在标记的函数边界读取当前线程的 getrusage 计数，不注入进程、不加载内核程序，不拦截 TLS 明文。「筛选应用」的系统计量不产生其他应用的函数级数据。
+4. MCP 提供 11 个本地分析工具，另有可选 USB 导入。已在 Android 15 ARM64 模拟器从 1.1.0 升级，9 条事件中 8 条含内核计数；导出后由手机和 MCP 分别重新读回。尚未在实体机验证。
+
+<p>
+  <img src="docs/images/kernel.png" width="29%" alt="线程内核计数">
+  <img src="docs/images/kernel-detail.png" width="29%" alt="pageAndWait 的资源增量">
+  <img src="docs/images/requests.png" width="29%" alt="桌面回环测试的收发和状态">
+</p>
 
 ## 1.1.0：SO 活动和配套 MCP
 
 - 手机右上角「SO 活动」→「本机实测」运行内置原生库。选择「函数热点」或「调用时间线」，按库名、函数或线程筛选。点击行查看微秒计时、CPU 耗时、错误和 P95。
 - 其他应用的函数数据需来自该应用开发版的 [C++ 埋点或已有 Simpleperf 报告](docs/native.md)。直接导入 SO CSV。流量权限本身只能看网络统计和系统活动，不能自动获得其他进程的原生调用。
-- [配套本地 MCP](mcp/README.md)：7 个分析工具，加 1 个可选的 USB 导入工具。流量与 SO 分开记录和分析。默认仅读取本地文件，不主动读取手机。
+- [配套本地 MCP](mcp/README.md)：该版本有 7 个分析工具和 1 个可选的 USB 导入工具。流量与 SO 分开记录和分析。默认仅读取本地文件，不主动读取手机。
 - [最新测试 APK](https://github.com/DASFGHJK/PulseTrace/releases/latest) · [原生计时头文件](app/src/main/cpp/PulseSo.hpp) · [多线程自测实现](app/src/main/cpp/PulseDemo.cpp)
 
 <p>
@@ -57,7 +72,7 @@ bash build-local.sh
 adb install -r build/local/PulseTrace.apk
 ```
 
-核心单测只需要 JDK 17，通常几秒。构建脚本不依赖 Gradle 下载，依次使用 aapt2、NDK Clang、javac、d8、zipalign、apksigner。首次构建会在项目目录生成开发测试签名 local-test.p12，默认测试口令为 android，别名 pulse；可设置 PULSE_KEYSTORE 和 PULSE_KEY_PASS 选择自己的同别名密钥。预装测试 APK 和新建密钥签名不同，不能直接覆盖更新；先导出记录。交付包不附私钥。
+完整自测还需支持 C++17 的主机编译器（默认 c++）和 JDK 17 自带的 keytool。构建脚本不依赖 Gradle 下载，依次使用 aapt2、NDK Clang、javac、d8、zipalign、apksigner。首次构建会在项目目录生成开发测试签名 local-test.p12，默认测试口令为 android，别名 pulse；可设置 PULSE_KEYSTORE 和 PULSE_KEY_PASS 选择自己的同别名密钥。预装测试 APK 和新建密钥签名不同，不能直接覆盖更新；先导出记录。交付包不附私钥。
 
 也可用 Android Studio 导入，AGP 8.9.2，Gradle 8.11.1；此路径未做构建验证。已实测的是 build-local.sh。
 

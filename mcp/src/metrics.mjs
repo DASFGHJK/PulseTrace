@@ -1,17 +1,12 @@
+import {TraceError,ensure,integer,nativeLabel,page} from './common.mjs';
+export {TraceError,ensure,page} from './common.mjs';
+import {DEBUG,EXTENDED,decodeDebug,debugSummary} from './debug.mjs';
 import {parse} from 'csv-parse/sync';
 
 export const NET='mode,elapsed_ms,kind,event,interval_ms,rx_bytes,tx_bytes,rx_packets,tx_packets,wifi_rx,wifi_tx,mobile_rx,mobile_tx,fg_rx,fg_tx,other_state_rx,other_state_tx,metered_rx,metered_tx';
 export const SO='start_us,duration_us,cpu_us,tid,library,symbol,status';
 const metrics=NET.split(',').slice(5);
 export const maxBytes=8*1024*1024;
-export class TraceError extends Error {}
-export function ensure(ok,message){if(!ok)throw new TraceError(message);}
-function integer(v, optional=false){
-  if(optional && v==='')return null;
-  ensure(/^(0|[1-9]\d*)$/.test(v) && Number.isSafeInteger(+v),'数值无效，须为安全范围内的非负整数。');
-  return +v;
-}
-const nativeLabel=/^[A-Za-z0-9_][A-Za-z0-9_.:+$~-]{0,119}$/;
 const eventLabels=new Set([
  '页面进入前台','页面暂停','页面不再可见','前台服务启动','前台服务停止','发生用户交互','使用应用快捷方式','应用待机分组变更',
  '已开启单应用追踪','已开启整机统计','共享 UID · 仅记录应用事件','统计已恢复','设备未提供流量计数','系统修订计数 · 暂停计入该区间',
@@ -50,7 +45,11 @@ export function decode(buffer){
   try {
     const text=new TextDecoder('utf-8',{fatal:true}).decode(buffer);
     header=text.split(/\r?\n/,1)[0];
-    ensure(header===NET||header===SO,'仅支持流迹导出的 19 列流量 CSV 或 7 列 SO CSV。');
+    ensure([NET,SO,DEBUG,EXTENDED].includes(header),'请选择流迹流量、SO 或联调 CSV。');
+    if(header===DEBUG||header===EXTENDED){
+      ensure(buffer.length<=6*1024*1024&&!text.includes('"')&&text.split(/\r?\n/,20003).every(l=>l.length<=640),
+        '联调文件超出限制或包含非法字段。');
+    }
     // Limit input before allocating records, even on malformed files.
     ensure(text.split(/\r\n|\r|\n/,20003).length<=20002,'行数超过限制。');
     rows=parse(text,{columns:true,skip_empty_lines:true,max_record_size:1024});
@@ -59,6 +58,7 @@ export function decode(buffer){
     throw new TraceError('不是有效的 UTF-8 CSV，或列数不符。');
   }
   ensure(rows.length>0&&rows.length<=20000,'须包含 1 至 20000 条记录。');
+  if(header===DEBUG||header===EXTENDED)return decodeDebug(rows);
   if(header===SO){
     const data=rows.map(nativeRow).sort((a,b)=>a.start_us-b.start_us);
     const sample=data[0].status==='sample';
@@ -90,6 +90,7 @@ export function traffic(s){
   return s.rows.filter(r=>r.kind==='traffic');
 }
 export function overview(s){
+  if(s.type==='debug')return debugSummary(s);
   if(s.type!=='network'){
     const common={type:s.type,libraries:new Set(s.rows.map(r=>r.library)).size,
       threads:new Set(s.rows.map(r=>r.tid)).size,first_us:s.rows[0].start_us,last_start_us:s.rows.at(-1).start_us};
@@ -110,9 +111,6 @@ export function timeline(s,{kind='all',from_ms=0,to_ms=Number.MAX_SAFE_INTEGER,o
   const items=s.rows.filter(r=>r.elapsed_ms>=from_ms&&r.elapsed_ms<=to_ms&&
     (kind==='all'||r.kind===kind)&&(include_idle||r.kind!=='traffic'||r.rx_bytes+r.tx_bytes>0));
   return page(items,offset,limit);
-}
-export function page(items,offset,limit){
-  return {matches:items.length,items:items.slice(offset,offset+limit),next_offset:offset+limit<items.length?offset+limit:null};
 }
 export function peaks(s,{direction='both',limit=5}={}){
   const items=traffic(s).map(r=>{
@@ -135,8 +133,8 @@ export function compare(a,b){
 export function nativeEvents(s,{library,symbol,tid,errors_only=false,from_us=0,to_us=Number.MAX_SAFE_INTEGER}={}){
   ensure(s.type!=='network','流量 CSV 不包含原生调用。请导入 SO CSV。');
   ensure(to_us>=from_us,'结束时间早于开始时间。');
-  ensure(!errors_only||s.type==='calls','CPU 采样不含调用结果。');
-  return s.rows.filter(r=>(!library||library===r.library)&&(!symbol||r.symbol===symbol)&&
+  ensure(!errors_only||s.type!=='samples','CPU 采样不含调用结果。');
+  return s.rows.filter(r=>(s.type!=='debug'||r.kind==='native')&&(!library||library===r.library)&&(!symbol||r.symbol===symbol)&&
     (!tid||r.tid===tid)&&(!errors_only||r.status==='error')&&r.start_us>=from_us&&r.start_us<=to_us);
 }
 export function hotspots(s,options={}){

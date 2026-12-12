@@ -19,8 +19,10 @@ node_modules/
 mcp/data/*
 !mcp/data/.gitkeep
 !tests/native-selftest.csv
+!app/src/main/res/raw/debug_example.csv
 
 .cxx/
 __pycache__/
 *.data
 *.prof
+!tests/kernel-selftest.csv

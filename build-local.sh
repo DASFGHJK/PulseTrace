@@ -19,7 +19,7 @@ src=app/src/main
 sed 's|<manifest |<manifest package="cn.pulsetrace.mobile" |' "$src/AndroidManifest.xml" > "$tmp/AndroidManifest.xml"
 "$tools/aapt2" compile --dir "$src/res" -o "$tmp/resources.zip"
 "$tools/aapt2" link -I "$api" --manifest "$tmp/AndroidManifest.xml" --java "$tmp/gen" \
-  --min-sdk-version 29 --target-sdk-version 35 --version-code 2 --version-name 1.1.0 \
+  --min-sdk-version 29 --target-sdk-version 35 --version-code 3 --version-name 1.2.0 \
   -o "$tmp/app.apk" "$tmp/resources.zip"
 ndk="${ANDROID_NDK_HOME:-$sdk/ndk/27.3.13750724}"
 case "$(uname -s)" in
@@ -39,7 +39,7 @@ for abi in arm64-v8a armeabi-v7a x86_64 x86; do
   mkdir -p "$tmp/lib/$abi"
   "$cc" --target="${triple}29" -shared -std=c++17 -O2 -fPIC -fvisibility=hidden \
     -fno-exceptions -fno-rtti -nostdlib++ -Wl,-z,max-page-size=16384 -Wl,--no-undefined \
-    -Wl,-soname,libpulse_demo.so "$src/cpp/PulseDemo.cpp" -o "$tmp/lib/$abi/libpulse_demo.so"
+    -Wl,-soname,libpulse_demo.so "$src/cpp/PulseDemo.cpp" "$src/cpp/PulseWorkflow.cpp" -o "$tmp/lib/$abi/libpulse_demo.so"
 done
 (cd "$tmp"; zip -q -0 app.apk lib/*/*.so)
 javac -encoding UTF-8 -source 17 -target 17 -classpath "$api" -d "$tmp/classes" \

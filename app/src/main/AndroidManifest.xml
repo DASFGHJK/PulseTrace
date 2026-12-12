@@ -17,6 +17,7 @@
         <category android:name="android.intent.category.LAUNCHER"/>
       </intent-filter>
     </activity>
+    <activity android:name=".DebugActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
     <activity android:name=".SoActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
     <service android:name=".MeterService" android:exported="false" android:stopWithTask="true"
       android:foregroundServiceType="specialUse">

@@ -9,7 +9,8 @@ import {decode,ensure,maxBytes,TraceError} from './metrics.mjs';
 
 const adbRun=promisify(execFile);
 const demoRoot=fileURLToPath(new URL('../../tests/',import.meta.url));
-const examples={'demo-network':'android15.csv','demo-so':'native-selftest.csv'};
+const examples={'demo-network':'android15.csv','demo-so':'native-selftest.csv',
+  'demo-kernel':'kernel-selftest.csv','demo-debug':'../app/src/main/res/raw/debug_example.csv'};
 const filePattern=/^[\p{L}\d_][\p{L}\d_.() -]{0,110}\.csv$/u;
 export class Sessions {
   constructor(root=process.env.PULSETRACE_DIR || fileURLToPath(new URL('../data/',import.meta.url)),
@@ -51,7 +52,7 @@ export class Sessions {
   }
   async save(bytes,type){
     const session=decode(bytes);
-    ensure((session.type==='network')===(type==='network'),'文件种类与内容不一致。');
+    ensure((['samples','calls'].includes(session.type)?'so':session.type)===type,'文件种类与内容不一致。');
     await this.prepare();
     const hash=createHash('sha256').update(bytes).digest('hex');
     const id='PulseTrace-'+hash.slice(0,24)+'.csv';
@@ -74,13 +75,13 @@ export class Sessions {
     return {session:id,type:session.type,records:session.rows.length,duplicate};
   }
   async importUsb({type,copy=0}){
-    ensure(this.adb && ['network','so'].includes(type) && Number.isInteger(copy)&&copy>=0&&copy<=999,
+    ensure(this.adb && ['network','so','debug'].includes(type) && Number.isInteger(copy)&&copy>=0&&copy<=999,
       'USB 导入未配置或参数无效。');
-    const base=type==='network'?'PulseTrace':'PulseTrace-SO';
+    const base=type==='network'?'PulseTrace':type==='debug'?'PulseTrace-Debug':'PulseTrace-SO';
     const file=base+(copy?' ('+copy+')':'')+'.csv';
     let bytes;
     try{
-      // Only the two public export names are accepted; no caller-supplied command or path.
+      // Only the three public export names are accepted; no caller-supplied command or path.
       const r=await adbRun(this.adb,['-d','exec-out',"cat '/sdcard/Download/"+file+"'"],
         {encoding:'buffer',timeout:15000,maxBuffer:maxBytes,windowsHide:true});
       bytes=r.stdout;

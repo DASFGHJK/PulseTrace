@@ -1,0 +1,11 @@
+kind,id,parent_id,start_us,duration_us,cpu_us,tid,library,symbol,status,items,input_bytes,code,result_count,output_bytes,scheme,method,action,api,abi,version
+task,1,0,2635,388424,,1,,,ok,,,,,,,,SYNC,0,host,1.2.0
+http,2,1,3859,19160,,1,,,error,,0,503,,19,HTTP,GET,CHECK,0,host,1.2.0
+native,3,1,24895,22,21,2,libpulse_demo.so,workflow,ok,256,1024,0,89,8,,,,0,host,1.2.0
+native,4,3,24896,14,14,2,libpulse_demo.so,reduceBatch,ok,256,1024,0,85,4,,,,0,host,1.2.0
+native,5,4,24896,1,0,2,libpulse_demo.so,positiveCount,ok,256,1024,0,85,4,,,,0,host,1.2.0
+native,6,3,24911,2,1,2,libpulse_demo.so,reduceBatch,error,0,0,-2,0,0,,,,0,host,1.2.0
+native,7,6,24912,0,0,2,libpulse_demo.so,positiveCount,error,0,0,-2,0,0,,,,0,host,1.2.0
+native,8,3,24914,2,2,2,libpulse_demo.so,reduceBatch,ok,12,48,0,4,4,,,,0,host,1.2.0
+native,9,8,24915,0,0,2,libpulse_demo.so,positiveCount,ok,12,48,0,4,4,,,,0,host,1.2.0
+http,10,1,323718,67254,,1,,,ok,,19,201,,19,HTTPS,POST,UPLOAD,0,host,1.2.0

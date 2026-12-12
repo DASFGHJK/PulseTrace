@@ -1,0 +1,10 @@
+kind,id,parent_id,start_us,duration_us,cpu_us,tid,library,symbol,status,items,input_bytes,code,result_count,output_bytes,scheme,method,action,api,abi,version,user_us,kernel_us,voluntary_switches,involuntary_switches,minor_faults,major_faults
+task,1,0,89,3996,,47,,,ok,,,,,,,,COMPUTE,35,arm64-v8a,1.2.0,,,,,,
+native,2,1,108,3211,89,2694,libpulse_demo.so,workflow,ok,256,1024,0,89,8,,,,35,arm64-v8a,1.2.0,0,610,1,0,65,0
+native,3,2,109,3198,88,2694,libpulse_demo.so,pageAndWait,ok,,,0,0,0,,,,35,arm64-v8a,1.2.0,0,89,1,0,65,0
+native,4,2,3311,2,0,2694,libpulse_demo.so,reduceBatch,ok,256,1024,0,85,4,,,,35,arm64-v8a,1.2.0,0,0,0,0,0,0
+native,5,4,3311,1,0,2694,libpulse_demo.so,positiveCount,ok,256,1024,0,85,4,,,,35,arm64-v8a,1.2.0,0,0,0,0,0,0
+native,6,2,3314,2,0,2694,libpulse_demo.so,reduceBatch,error,0,0,-2,0,0,,,,35,arm64-v8a,1.2.0,0,0,0,0,0,0
+native,7,6,3314,1,0,2694,libpulse_demo.so,positiveCount,error,0,0,-2,0,0,,,,35,arm64-v8a,1.2.0,0,0,0,0,0,0
+native,8,2,3317,1,0,2694,libpulse_demo.so,reduceBatch,ok,12,48,0,4,4,,,,35,arm64-v8a,1.2.0,0,0,0,0,0,0
+native,9,8,3317,1,0,2694,libpulse_demo.so,positiveCount,ok,12,48,0,4,4,,,,35,arm64-v8a,1.2.0,0,0,0,0,0,0

@@ -2,7 +2,6 @@ package cn.pulsetrace.mobile;
 
 import android.app.*;
 import android.content.Intent;
-import android.graphics.Typeface;
 import android.graphics.drawable.*;
 import android.net.Uri;
 import android.os.*;
@@ -15,8 +14,7 @@ import java.util.*;
 import static cn.pulsetrace.mobile.Visuals.*;
 import static cn.pulsetrace.mobile.NativeReport.*;
 
-public final class SoActivity extends Activity {
-    private static final int OPEN=71, SAVE=72;
+public final class SoActivity extends ReportScreen {
     private static native String captureDemo();
     private NativeReport report;
     private String source="未加载";
@@ -28,42 +26,14 @@ public final class SoActivity extends Activity {
     private List<Event> visible=Collections.emptyList();
     private List<Group> stats=Collections.emptyList();
 
-    int d(int px){return dp(this,px);}
-    LinearLayout box(boolean vertical){
-        LinearLayout b=new LinearLayout(this);
-        b.setOrientation(vertical?LinearLayout.VERTICAL:LinearLayout.HORIZONTAL);
-        b.setGravity(Gravity.CENTER_VERTICAL);return b;
-    }
-    TextView label(String text,int sp,int color,boolean bold){
-        TextView v=new TextView(this);v.setText(text);v.setTextColor(color);
-        v.setTextSize(sp);v.setIncludeFontPadding(false);
-        v.setTypeface(bold?Typeface.DEFAULT_BOLD:Typeface.DEFAULT);return v;
-    }
-    GradientDrawable bg(int color,int radius) {
-        GradientDrawable b=new GradientDrawable();b.setColor(color);b.setCornerRadius(d(radius));return b;
-    }
-    TextView button(String title,Runnable fn){
-        TextView v=label(title,14,SEA,true);v.setBackground(bg(WHITE,12));v.setGravity(Gravity.CENTER);
-        v.setFocusable(true);v.setPadding(d(7),0,d(7),0);v.setOnClickListener(z->fn.run());return v;
-    }
-    void stretch(LinearLayout row,View v,int height){
-        row.addView(v,new LinearLayout.LayoutParams(0,d(height),1));
-    }
-    void gap(LinearLayout l,int n){l.addView(new Space(this),d(n),d(n));}
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
-        if(getIntent().getBooleanExtra("private",false)) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-        LinearLayout root=box(true);root.setBackgroundColor(PAPER);root.setGravity(Gravity.TOP);
-        if(Build.VERSION.SDK_INT>=30) {
-            getWindow().setDecorFitsSystemWindows(false);
-            root.setOnApplyWindowInsetsListener((v,w)->{
-                android.graphics.Insets i=w.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
-                v.setPadding(d(16)+i.left,i.top+d(12),d(16)+i.right,i.bottom+d(12));return w;
-            });
-        } else root.setPadding(d(16),d(12),d(16),d(12));
-        setContentView(root);
+        LinearLayout root=reportRoot();
         LinearLayout top=box(false);top.addView(button("‹ 返回",this::finish),-2,d(40));gap(top,12);
-        stretch(top,label("SO 活动",22,INK,true),40);
+        stretch(top,label("SO 活动",19,INK,true),40);
+        TextView joint=button("应用联调",()->startActivity(new Intent(this,DebugActivity.class)
+            .putExtra("private",getIntent().getBooleanExtra("private",false))));
+        joint.setTextColor(WHITE);joint.setBackground(bg(SEA,12));top.addView(joint,-2,d(40));gap(top,6);
         save=button("导出 CSV",this::save);top.addView(save,-2,d(40));root.addView(top);gap(root,12);
         LinearLayout card=box(true);card.setBackground(bg(DEEP,18));card.setPadding(d(16),d(16),d(16),d(16));
         headline=label("",16,MINT,true);subtitle=label("",13,WHITE,false);
@@ -144,11 +114,6 @@ public final class SoActivity extends Activity {
         new AlertDialog.Builder(this).setTitle(title).setMessage(detail).setPositiveButton("关闭",null)
             .setNeutralButton("筛选此函数",(d,w)->{events=true;filter.setText(title);}).show();
     }
-    void notice(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
-    void pick(){
-        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
-        try{startActivityForResult(i,OPEN);}catch(RuntimeException e){notice("没有可用的文件选择器");}
-    }
     void save(){
         Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
             .setType("text/csv").putExtra(Intent.EXTRA_TITLE,"PulseTrace-SO.csv");
@@ -193,9 +158,6 @@ public final class SoActivity extends Activity {
                 runOnUiThread(()->{busy=false;controls();notice(uri==null?"原生库自测不可用":"导入失败，请检查 SO CSV 格式与文件大小");});
             }
         },"so-load").start();
-    }
-    static String us(long v){
-        return v<1000?v+" µs":String.format(Locale.ROOT,"%.2f ms",v/1000.0);
     }
     final class Rows extends BaseAdapter {
         public int getCount(){return events?visible.size():stats.size();}
