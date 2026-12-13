@@ -8,10 +8,8 @@ import java.util.*;
 import static cn.pulsetrace.mobile.Trace.*;
 
 final class Visuals {
-    static final int PAPER=0xfff4f6f8, INK=0xff152e37, SUB=0xff5c7079,
-        SOFT=0xffe6ecef, WHITE=0xffffffff, SEA=0xff007664, PALE=0xffddf4ec,
-        MINT=0xff6cf1c5, BLUE=0xff9cbfff, DEEP=0xff102e38, DIM=0xffaec5ca,
-        AZURE=0xff4269c8, RED=0xffb63939;
+    static final int WHITE=0xffffffff, MINT=0xff72f0c8, BLUE=0xffa0c4ff,
+            DEEP=0xff102e3b, DIM=0xffbbd0da;
     static int dp(Context c,int px){return Math.round(px*c.getResources().getDisplayMetrics().density);}
     static String clock(long ms) {
         long t=Math.max(0,ms/1000);
@@ -32,24 +30,40 @@ final class Visuals {
         String empty="";
         Chart(Context c) {super(c); unit=getResources().getDisplayMetrics().density;}
         void show(List<Line> lines,String status) {
-            rows=lines;empty=status;invalidate();
+            rows=lines;empty=status;
+            if(lines.isEmpty())setContentDescription(status);
+            else {
+                Line end=lines.get(lines.size()-1);
+                setContentDescription("最近下载 "+bytes(end.rate(RX))+"/s，上传 "+bytes(end.rate(TX))+"/s");
+            }
+            invalidate();
         }
         @Override protected void onDraw(Canvas c) {
             float w=getWidth(),h=getHeight()-21*unit,top=9*unit;
             if(w<=0 || h<=top)return;
             p.setTextSize(unit*10.5f);p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(unit*.7f);p.setColor(0xff34505a);
-            for(int n=0;n<=3;n++) {
+            p.setStrokeWidth(unit*.7f);p.setColor(0x28b9e0e5);
+            p.setPathEffect(new DashPathEffect(new float[]{3*unit,4*unit},0));
+            for(int n=0;n<=3;n++){
                 float y=top+(h-top)*n/3;
                 c.drawLine(0,y,w,y,p);
             }
+            for(int n=1;n<6;n++)c.drawLine(w*n/6,top,w*n/6,h,p);
+            p.setPathEffect(null);
             p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);
-            if(rows.isEmpty()) {
-                p.setColor(DIM);p.setTextSize(unit*12);
-                c.drawText(empty,w/2,(h+top)/2+unit*4,p);
-                return;
+            if(rows.isEmpty()){
+                float x=w/2,y=(h+top)/2-4*unit;
+                p.setColor(0xff1c484f);c.drawCircle(x,y,17*unit,p);
+                p.setColor(0x885cbaa6);p.setStrokeWidth(.75f*unit);
+                p.setStyle(Paint.Style.STROKE);c.drawCircle(x,y,17*unit,p);
+                p.setColor(MINT);p.setStrokeWidth(1.8f*unit);p.setStrokeJoin(Paint.Join.ROUND);
+                Path glyph=new Path();
+                glyph.moveTo(x-10*unit,y);glyph.rLineTo(5*unit,0);glyph.rLineTo(3*unit,-7*unit);
+                glyph.rLineTo(4*unit,14*unit);glyph.rLineTo(3*unit,-7*unit);glyph.rLineTo(5*unit,0);
+                c.drawPath(glyph,p);p.setStyle(Paint.Style.FILL);p.setColor(DIM);p.setTextSize(12*unit);
+                c.drawText(empty,x,y+35*unit,p);return;
             }
-            long peak=1;
+            long peak=0;
             for(Line l:rows) peak=Math.max(peak,Math.max(l.rate(RX),l.rate(TX)));
             Line last=rows.get(rows.size()-1),first=rows.get(0);
             long range=Math.max(1,last.at-first.at+first.span);
@@ -59,7 +73,7 @@ final class Visuals {
                 int color=k==RX?MINT:BLUE;
                 for(int i=0;i<rows.size();i++) {
                     Line l=rows.get(i);
-                    y=h-(h-top)*.93f*l.rate(k)/peak;
+                    y=h-(h-top)*.93f*l.rate(k)/Math.max(1,peak);
                     if(i==0)line.moveTo(0,y);
                     x=(w-3*unit)*(1-(last.at-l.at)/(float)range);
                     line.lineTo(x,y);
@@ -69,14 +83,14 @@ final class Visuals {
                 p.setShader(new LinearGradient(0,top,0,h,(color & 0xffffff)|0x44000000,
                         color & 0xffffff,Shader.TileMode.CLAMP));
                 c.drawPath(fill,p);p.setShader(null);
-                p.setColor(color);p.setStrokeWidth(1.75f*unit);
+                p.setColor(color);p.setStrokeWidth(2*unit);
                 p.setStrokeJoin(Paint.Join.ROUND); p.setStyle(Paint.Style.STROKE);c.drawPath(line,p);
                 p.setStyle(Paint.Style.FILL);c.drawCircle(x,y,2.8f*unit,p);
             }
             p.setColor(DIM);p.setTextAlign(Paint.Align.LEFT);
             c.drawText("−"+Math.max(1,Math.round(range/1000f))+" s",0,h+17*unit,p);
             p.setTextAlign(Paint.Align.CENTER);
-            c.drawText("峰值 "+bytes(peak==1 && rows.stream().allMatch(Line::quiet)?0:peak)+"/s",w/2,h+17*unit,p);
+            c.drawText("峰值 "+bytes(peak)+"/s",w/2,h+17*unit,p);
             p.setTextAlign(Paint.Align.RIGHT);
             c.drawText("最近",w,h+17*unit,p);
         }
@@ -84,15 +98,16 @@ final class Visuals {
     static class Split extends View {
         Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
         long rx,tx;
-        Split(Context c){super(c);}
+        final Skin skin;
+        Split(Skin s){super(s.host);skin=s;}
         void show(long r,long t) {rx=r;tx=t;invalidate();}
         @Override protected void onDraw(Canvas c) {
             float w=getWidth(),h=getHeight();
-            p.setColor(rx+tx==0?SOFT:AZURE);
+            p.setColor(rx+tx==0?skin.SOFT:skin.AZURE);
             c.drawRoundRect(0,0,w,h,h/2,h/2,p);
             if(rx>0) {
                 c.save();c.clipRect(0,0,w * (rx / (float)(rx + tx)),h);
-                p.setColor(SEA); c.drawRoundRect(0,0,w,h,h/2,h/2,p);
+                p.setColor(skin.SEA); c.drawRoundRect(0,0,w,h,h/2,h/2,p);
                 c.restore();
             }
         }

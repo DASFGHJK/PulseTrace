@@ -15,7 +15,8 @@ final class TargetPicker extends BaseAdapter {
     private EditText search;
     private TextView status;
     private AlertDialog dialog;
-    TargetPicker(MainActivity a){this.a=a;}
+    private final Skin ui;
+    TargetPicker(MainActivity a){this.a=a;ui=new Skin(a);}
     private int d(int n){return dp(a,n);}
     private void filter() {
         String q=search.getText().toString().trim().toLowerCase(Locale.ROOT);
@@ -25,23 +26,17 @@ final class TargetPicker extends BaseAdapter {
                     t.pkg.toLowerCase(Locale.ROOT).contains(q)) filtered.add(t);
         }
         notifyDataSetChanged();
-        status.setText(filtered.isEmpty()?"没有匹配的可启动应用":"仅列出当前用户可启动的应用");
+        status.setText(filtered.isEmpty()?"没有匹配的可启动应用":"可选应用  ·  "+filtered.size());
     }
     void open() {
         LinearLayout panel=new LinearLayout(a);panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(d(20),d(10),d(20),0);
-        search=new EditText(a);search.setHint("搜索应用名称或包名");search.setSingleLine();
-        search.setTextSize(15);search.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        panel.addView(search);
-        status=new TextView(a);status.setTextColor(SUB);status.setTextSize(12);
+        search=new EditText(a);
+        panel.addView(ui.search(search,"搜索应用名称或包名",this::filter));
+        status=new TextView(a);status.setTextColor(ui.SUB);status.setTextSize(12);
         status.setPadding(0,d(6),0,d(6));status.setText("读取可见应用…");panel.addView(status);
         ListView list=new ListView(a);list.setAdapter(this);list.setDividerHeight(0);
         panel.addView(list,-1,Math.min(d(404),(int)(a.getResources().getDisplayMetrics().heightPixels*.48f)));
-        search.addTextChangedListener(new TextWatcher(){
-            public void afterTextChanged(Editable t){filter();}
-            public void beforeTextChanged(CharSequence t,int s,int b,int c){}
-            public void onTextChanged(CharSequence t,int s,int b,int c){}
-        });
         list.setOnItemClickListener((parent,view,pos,id)->{
             Trace.Target target=filtered.get(pos);
             dialog.dismiss();a.picked(target);
@@ -50,6 +45,7 @@ final class TargetPicker extends BaseAdapter {
                 .setNeutralButton("整机流量",(d,w)->a.picked(Trace.DEVICE))
                 .setNegativeButton("取消",null).create();
         if(a.masked)dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.InsetDrawable(ui.bg(ui.CARD,22),d(12)));
         dialog.show();
         new Thread(()->{
             try {
@@ -74,11 +70,13 @@ final class TargetPicker extends BaseAdapter {
             for(int j=0;j<2;j++) {
                 TextView t=new TextView(a);t.setTextSize(j==0?15:12);
                 if(j==0)t.setTypeface(Typeface.DEFAULT_BOLD);
-                t.setTextColor(j==0?INK:SUB);t.setSingleLine();t.setEllipsize(TextUtils.TruncateAt.END);
+                t.setTextColor(j==0?ui.INK:ui.SUB);t.setSingleLine();t.setEllipsize(TextUtils.TruncateAt.END);
                 col.addView(t);
             }
+            row.addView(ui.icon(R.drawable.ui_check,ui.SEA,1),d(20),d(20));
         }
         Trace.Target target=getItem(pos);
+        row.getChildAt(2).setVisibility(target.pkg.equals(MeterService.choice.pkg)?View.VISIBLE:View.INVISIBLE);
         LinearLayout col=(LinearLayout)row.getChildAt(1);
         ((TextView)col.getChildAt(0)).setText(target.name+(target.shared?" · 仅事件":""));
         ((TextView)col.getChildAt(1)).setText(target.pkg);

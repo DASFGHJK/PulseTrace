@@ -19,7 +19,7 @@ src=app/src/main
 sed 's|<manifest |<manifest package="cn.pulsetrace.mobile" |' "$src/AndroidManifest.xml" > "$tmp/AndroidManifest.xml"
 "$tools/aapt2" compile --dir "$src/res" -o "$tmp/resources.zip"
 "$tools/aapt2" link -I "$api" --manifest "$tmp/AndroidManifest.xml" --java "$tmp/gen" \
-  --min-sdk-version 29 --target-sdk-version 35 --version-code 3 --version-name 1.2.0 \
+  --min-sdk-version 29 --target-sdk-version 35 --version-code 4 --version-name 1.3.0 \
   -o "$tmp/app.apk" "$tmp/resources.zip"
 ndk="${ANDROID_NDK_HOME:-$sdk/ndk/27.3.13750724}"
 case "$(uname -s)" in

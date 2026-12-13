@@ -1,11 +1,8 @@
 package cn.pulsetrace.mobile;
 
-import android.app.AlertDialog;
 import android.graphics.*;
 import android.graphics.drawable.*;
 import android.os.*;
-import android.text.TextUtils;
-import android.util.TypedValue;
 import android.view.*;
 import android.widget.*;
 import java.util.*;
@@ -13,7 +10,7 @@ import static cn.pulsetrace.mobile.Visuals.*;
 import static cn.pulsetrace.mobile.Trace.*;
 import static cn.pulsetrace.mobile.MeterService.*;
 
-final class Console {
+final class Console extends Skin {
     final MainActivity a;
     private final LinearLayout root;
     private final FrameLayout content;
@@ -21,7 +18,8 @@ final class Console {
     private final View[] panels=new View[3];
     private final TextView[][] detail=new TextView[9][3];
     private final View[] tableRows=new View[9];
-    private TextView privacy,who,what,pick,state,clockView,rx,tx,total,rTotal,tTotal,
+    private ImageView privacy;
+    private TextView who,what,pick,state,clockView,rx,tx,total,rTotal,tTotal,
             hint,action,save,subtitle,traceCount,erase,scopeTitle,subhead;
     private Chart chart;
     private Split split;
@@ -29,136 +27,129 @@ final class Console {
     private String iconKey;
     private ListView feed;
     private LogAdapter logAdapter;
-    private int filter;
+    int filter;
     int tab;
 
     Console(MainActivity activity) {
-        a=activity;
+        super(activity);a=activity;
         root=box(true);root.setBackgroundColor(PAPER);
-        if(Build.VERSION.SDK_INT>=30) {
+        if(Build.VERSION.SDK_INT>=30){
             a.getWindow().setDecorFitsSystemWindows(false);
             root.setOnApplyWindowInsetsListener((v,w)->{
                 android.graphics.Insets in=w.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
-                v.setPadding(in.left,in.top,in.right,in.bottom);return w;
+                int extra=Math.max(0,(v.getResources().getDisplayMetrics().widthPixels-in.left-in.right-d(760))/2);
+                v.setPadding(in.left+extra,in.top,in.right+extra,in.bottom);return w;
             });
         }
         a.setContentView(root);
         LinearLayout header=row();
         ImageView mark=new ImageView(a);mark.setImageResource(R.drawable.logo);
-        header.addView(mark,d(34),d(34));gap(header,10);
-        TextView word=txt("流迹",22,INK,true);grow(header,word);
-        TextView nativeButton=button("SO 活动",WHITE,DEEP,()->a.startActivity(
-                new android.content.Intent(a,SoActivity.class).putExtra("private",a.masked)));
-        header.addView(nativeButton,-2,d(38));gap(header,7);
-        privacy=button("",SUB,SOFT,()->a.privacy());
-        header.addView(privacy,-2,d(38));gap(header,7);
-        TextView help=button("?",INK,WHITE,()->a.help());
-        help.setTextSize(17);help.setContentDescription("使用说明");
-        header.addView(help,d(38),d(38));
-        add(root,header,10,0);
-        LinearLayout target=row();target.setBackground(bg(WHITE,16));
-        target.setPadding(d(14),d(12),d(12),d(12));
-        icon=new ImageView(a);icon.setPadding(d(6),d(6),d(6),d(6));icon.setBackground(bg(PALE,12));
-        target.addView(icon,d(42),d(42));gap(target,11);
+        header.addView(mark,d(36),d(36));gap(header,10);
+        header.addView(txt("流迹",22,INK,true));gap(header,8);
+        TextView word=txt("PULSETRACE",11,SUB,true);word.setLetterSpacing(.12f);one(word);grow(header,word);
+        if(narrow||shortScreen)word.setText("");
+        privacy=iconButton("隐私遮罩",R.drawable.ui_eye,a::privacy);
+        header.addView(privacy,d(44),d(44));gap(header,8);
+        header.addView(iconButton("使用说明",R.drawable.ui_help,a::help),d(44),d(44));
+        LinearLayout target=row();target.setBackground(surface(18));
+        target.setPadding(d(12),d(10),d(10),d(10));
+        icon=new ImageView(a);icon.setBackground(bg(PALE,13));
+        target.addView(icon,d(40),d(40));gap(target,11);
         LinearLayout info=box(true);
         who=txt("",16,INK,true);what=txt("",12,SUB,false);
         one(who);one(what);info.addView(who);add(info,what,3,0);
-        grow(target,info);gap(target,6);
-        pick=button("筛选应用",SEA,PALE,()->a.select());
-        target.addView(pick,-2,d(38));target.setOnClickListener(v->a.select());
-        add(root,target,14,0);
-        LinearLayout group=row();group.setPadding(d(4),d(4),d(4),d(4));group.setBackground(bg(SOFT,13));
-        for(int i=0;i<3;i++) {
+        grow(target,info);gap(target,5);
+        pick=button("筛选应用",SEA,PALE,a::select);
+        target.addView(pick,d(narrow?81:104),d(40));target.setOnClickListener(v->a.select());
+        if(shortScreen && a.getResources().getConfiguration().screenWidthDp>=560){
+            LinearLayout both=row();grow(both,header);gap(both,16);grow(both,target);add(root,both,4,0);
+        }else{
+            add(root,header,8,0);add(root,target,12,0);
+        }
+        LinearLayout group=segmented();
+        for(int i=0;i<3;i++){
             final int pos=i;
             tabs[i]=button(new String[]{"监控台","流量明细","追踪日志"}[i],SUB,0,()->page(pos));
-            tabs[i].setPadding(0,0,0,0);group.addView(tabs[i],new LinearLayout.LayoutParams(0,d(37),1));
+            tabs[i].setPadding(0,0,0,0);stretch(group,tabs[i],shortScreen?32:38);
         }
-        add(root,group,12,0);
-        content=new FrameLayout(a);root.addView(content,new LinearLayout.LayoutParams(-1,0,1));
+        add(root,group,shortScreen?5:12,0);
+        content=new FrameLayout(a);fill(root,content);
         panels[0]=overview();panels[1]=details();panels[2]=timeline();
         for(View p:panels)content.addView(p,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout dock=row();
-        action=button("",WHITE,SEA,()->a.action());action.setTextSize(16);
-        dock.addView(action,new LinearLayout.LayoutParams(0,d(52),1.55f));gap(dock,10);
-        save=button("导出 CSV",SEA,WHITE,()->a.export());save.setTextSize(14);
-        dock.addView(save,new LinearLayout.LayoutParams(0,d(52),1));
-        add(root,dock,8,14);page(0);
+        action=button("开启监控",WHITE,PRIMARY,a::action);fit(action,13,16);
+        dock.addView(action,new LinearLayout.LayoutParams(0,d(shortScreen?44:52),1.58f));gap(dock,10);
+        save=button("导出 CSV",SEA,CARD,a::export);
+        dock.addView(save,new LinearLayout.LayoutParams(0,d(shortScreen?44:52),1));
+        add(root,dock,8,shortScreen?5:12);page(0);
     }
-    int d(int n){return dp(a,n);}
-    private LinearLayout box(boolean vertical) {
-        LinearLayout b=new LinearLayout(a);
-        b.setOrientation(vertical?LinearLayout.VERTICAL:LinearLayout.HORIZONTAL);return b;
-    }
-    private LinearLayout row(){LinearLayout r=box(false);r.setGravity(Gravity.CENTER_VERTICAL);return r;}
-    private GradientDrawable bg(int color,int radius) {
-        GradientDrawable drawable=new GradientDrawable();drawable.setColor(color);drawable.setCornerRadius(d(radius));return drawable;
-    }
-    private TextView txt(String s,int size,int color,boolean bold) {
-        TextView v=new TextView(a);v.setText(s);v.setTextSize(size);v.setTextColor(color);
-        v.setIncludeFontPadding(false);
-        v.setTypeface(Typeface.create("sans-serif",bold?Typeface.BOLD:Typeface.NORMAL));
-        return v;
-    }
-    private TextView button(String s,int fg,int background,Runnable callback) {
-        TextView v=txt(s,13,fg,true);v.setGravity(Gravity.CENTER);v.setFocusable(true);
-        v.setPadding(d(11),0,d(11),0);v.setBackground(bg(background,12));
-        v.setOnClickListener(b->callback.run());
-        v.setForeground(new RippleDrawable(android.content.res.ColorStateList.valueOf(0x201a8574),null,bg(WHITE,12)));
-        return v;
-    }
-    private void one(TextView t){t.setSingleLine();t.setEllipsize(TextUtils.TruncateAt.END);}
-    private void fit(TextView t,int min,int max) {
-        t.setMaxLines(1);
-        t.setAutoSizeTextTypeUniformWithConfiguration(min,max,1,TypedValue.COMPLEX_UNIT_SP);
-    }
-    private void gap(LinearLayout b,int n){b.addView(new Space(a),d(n),1);}
-    private void grow(LinearLayout b,View v){b.addView(v,new LinearLayout.LayoutParams(0,-2,1));}
     private void add(LinearLayout b,View v,int top,int bottom) {
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
-        int side=b==root?d(18):0;
-        p.setMargins(side,d(top),side,d(bottom));b.addView(v,p);
+        int inset=b==root?side():0;
+        p.setMargins(inset,d(top),inset,d(bottom));b.addView(v,p);
     }
-    private ScrollView scroll(LinearLayout inner) {
+    private ScrollView scroll(LinearLayout inner){
         ScrollView s=new ScrollView(a);s.setVerticalScrollBarEnabled(false);
-        inner.setPadding(d(18),d(12),d(18),d(4));s.addView(inner);return s;
+        inner.setPadding(side(),d(12),side(),d(4));s.addView(inner);return s;
     }
-    private LinearLayout card(int color) {
-        LinearLayout c=box(true);c.setBackground(bg(color,19));
-        c.setPadding(d(17),d(16),d(17),d(16));return c;
+    private LinearLayout card(boolean dark){
+        LinearLayout c=box(true);c.setBackground(dark?hero():surface(18));
+        c.setPadding(d(16),d(14),d(16),d(14));return c;
     }
-    private TextView reading(LinearLayout row,String label,int color) {
+    private TextView reading(LinearLayout row,String name,int color,int icon){
         LinearLayout col=box(true);
-        col.addView(txt(label,13,color,true));
-        TextView v=txt("",25,WHITE,true);fit(v,12,26);v.setHeight(d(37));add(col,v,4,0);
+        TextView caption=txt(name,13,color,true);leading(caption,icon,color,15);
+        col.addView(caption);
+        TextView v=txt("",24,WHITE,true);fit(v,12,26);v.setHeight(d(34));add(col,v,2,0);
         grow(row,col);return v;
     }
-    private View overview() {
-        LinearLayout group=box(true),dark=card(DEEP);
-        LinearLayout heading=row();
-        state=txt("",13,DIM,true);grow(heading,state);
-        clockView=txt("",14,DIM,false);clockView.setTypeface(Typeface.MONOSPACE);heading.addView(clockView);
+    private LinearLayout shortcut(String title,int iconId,boolean debug){
+        LinearLayout tile=row();tile.setBackground(surface(16));
+        tile.setPadding(d(narrow?8:12),d(11),d(8),d(11));
+        ImageView glyph=icon(iconId,debug?AZURE:SEA,7);
+        glyph.setBackground(bg(debug?SKY:PALE,11));tile.addView(glyph,d(34),d(34));gap(tile,8);
+        TextView text=txt(title,14,INK,true);fit(text,11,15);text.setGravity(Gravity.CENTER_VERTICAL);stretch(tile,text,34);
+        tile.addView(icon(R.drawable.ui_arrow,SUB,1),d(18),d(18));
+        press(tile,()->a.startActivity(new android.content.Intent(a,debug?DebugActivity.class:SoActivity.class)
+            .putExtra("private",a.masked)));
+        return tile;
+    }
+    private View overview(){
+        LinearLayout group=box(true),dark=card(true),heading=row();
+        state=txt("",12,DIM,true);state.setPadding(d(10),d(5),d(10),d(5));
+        one(state);heading.addView(state);grow(heading,new Space(a));
+        clockView=txt("",14,WHITE,false);clockView.setTypeface(Typeface.MONOSPACE);
+        leading(clockView,R.drawable.ui_timer,DIM,15);heading.addView(clockView);
         dark.addView(heading);
         LinearLayout rates=row();
-        rx=reading(rates,"↓  下载",MINT);gap(rates,8);tx=reading(rates,"↑  上传",BLUE);
-        add(dark,rates,19,0);
-        chart=new Chart(a);dark.addView(chart,-1,d(107));group.addView(dark);
-        LinearLayout usage=card(WHITE);
+        rx=reading(rates,"下载速率",MINT,R.drawable.ui_down);
+        gap(rates,8);tx=reading(rates,"上传速率",BLUE,R.drawable.ui_up);
+        add(dark,rates,14,0);
+        chart=new Chart(a);
+        int screen=a.getResources().getConfiguration().screenHeightDp;
+        dark.addView(chart,-1,d(Math.max(84,Math.min(150,screen-718))));
+        dark.setPadding(d(17),d(15),d(17),d(10));group.addView(dark);
+        LinearLayout usage=card(false);
         LinearLayout head=row();grow(head,txt("本次用量",15,INK,true));
-        total=txt("",20,INK,true);head.addView(total);usage.addView(head);
-        split=new Split(a);
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,d(7));
-        p.setMargins(0,d(14),0,d(11));usage.addView(split,p);
+        total=txt("",19,INK,true);head.addView(total);usage.addView(head);
+        split=new Split(this);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,d(6));
+        p.setMargins(0,d(11),0,d(11));usage.addView(split,p);
         LinearLayout numbers=row();
-        rTotal=txt("",13,SEA,true);grow(numbers,rTotal);tTotal=txt("",13,AZURE,true);
-        tTotal.setGravity(Gravity.END);grow(numbers,tTotal);usage.addView(numbers);
+        rTotal=txt("",13,SEA,true);tTotal=txt("",13,AZURE,true);
+        fit(rTotal,10,13);fit(tTotal,10,13);
+        stretch(numbers,rTotal,20);tTotal.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
+        stretch(numbers,tTotal,20);usage.addView(numbers);
         add(group,usage,12,0);
-        hint=txt("",13,SUB,false);hint.setLineSpacing(d(3),1);
-        add(group,hint,12,4);
+        LinearLayout links=row();grow(links,shortcut("SO 活动",R.drawable.ui_chip,false));gap(links,10);
+        grow(links,shortcut("应用联调",R.drawable.ui_chain,true));add(group,links,12,0);
+        hint=txt("",12,SUB,false);hint.setLineSpacing(d(3),1);
+        add(group,hint,11,4);
         return scroll(group);
     }
     private View details() {
         LinearLayout group=box(true);
-        LinearLayout table=card(WHITE);
+        LinearLayout table=card(false);
         scopeTitle=txt("本次会话",16,INK,true);add(table,scopeTitle,0,13);
         LinearLayout labels=row();grow(labels,txt("统计项",12,SUB,false));
         for(String s:new String[]{"下载","上传"}) {
@@ -170,9 +161,10 @@ final class Console {
             line.setPadding(0,d(11),0,d(11));
             for(int j=0;j<3;j++) {
                 TextView t=txt("",13,j==0?SUB:j==1?SEA:AZURE,j!=0);
-                if(j>0) t.setGravity(Gravity.END);
+                t.setGravity(Gravity.CENTER_VERTICAL|(j>0?Gravity.END:Gravity.START));
                 fit(t,10,14);t.setHeight(d(21));detail[i][j]=t;grow(line,t);
             }
+            if(i==1||i==3||i==8)divider(table);
             table.addView(line);
         }
         group.addView(table);
@@ -181,7 +173,7 @@ final class Console {
         return scroll(group);
     }
     private View timeline() {
-        LinearLayout group=box(true);group.setPadding(d(18),d(8),d(18),0);
+        LinearLayout group=box(true);group.setPadding(side(),d(8),side(),0);
         LinearLayout line=row();
         for(int i=0;i<4;i++){
             final int pos=i;
@@ -195,11 +187,11 @@ final class Console {
         LinearLayout count=row();
         traceCount=txt("",12,SUB,false);grow(count,traceCount);
         erase=button("清空",RED,0,()->a.clear());count.addView(erase,-2,d(43));group.addView(count);
-        FrameLayout stack=new FrameLayout(a);stack.setBackground(bg(WHITE,16));
-        feed=new ListView(a);feed.setDivider(new ColorDrawable(SOFT));feed.setDividerHeight(1);
+        FrameLayout stack=new FrameLayout(a);stack.setBackground(surface(16));
+        feed=new ListView(a);feed.setDivider(new ColorDrawable(LINE));feed.setDividerHeight(1);
         feed.setPadding(d(13),d(4),d(13),d(4));feed.setVerticalScrollBarEnabled(false);
         logAdapter=new LogAdapter();feed.setAdapter(logAdapter);
-        TextView blank=txt("暂无此类记录",14,SUB,false);blank.setGravity(Gravity.CENTER);
+        TextView blank=txt("尚无匹配的记录",14,SUB,false);blank.setGravity(Gravity.CENTER);
         feed.setEmptyView(blank);
         stack.addView(blank);stack.addView(feed);
         feed.setOnItemClickListener((p,v,i,id)->showLine(logAdapter.getItem(i)));
@@ -214,29 +206,30 @@ final class Console {
         tab=pos;
         for(int i=0;i<3;i++) {
             panels[i].setVisibility(i==pos?View.VISIBLE:View.GONE);
-            tabs[i].setTextColor(i==pos?INK:SUB);
-            tabs[i].setBackground(bg(i==pos?WHITE:0,10));tabs[i].setSelected(i==pos);
+            selected(tabs[i],i==pos);
         }
         render();
     }
     private void target(boolean active) {
         boolean app=choice.app(),hidden=app && a.masked;
         who.setText(!app?"整机流量":hidden?"已选一个应用":choice.name);
-        what.setText(app?(choice.shared?"共享 UID · 仅活动事件":hidden?"应用信息已遮罩":choice.pkg):"所有网络接口 · 约 1 秒采样");
+        what.setText(app?(choice.shared?"共享 UID · 仅活动事件":hidden?"应用信息已遮罩":choice.pkg) :narrow||shortScreen?"每秒采样":"所有网络接口 · 约 1 秒采样");
         String key=hidden?"mask":choice.pkg;
         if(!key.equals(iconKey)) {
             iconKey=key;
-            int padding=d(!app || hidden?7:2);
+            int padding=d(!app || hidden?9:2);
             icon.setPadding(padding,padding,padding,padding);icon.clearColorFilter();
             if(!app || hidden) {
-                icon.setImageResource(hidden?android.R.drawable.ic_lock_lock:R.drawable.ic_meter);icon.setColorFilter(SEA);
+                icon.setImageResource(hidden?R.drawable.ui_lock:R.drawable.ui_globe);icon.setColorFilter(SEA);
             } else try {icon.setImageDrawable(a.getPackageManager().getApplicationIcon(choice.pkg));}
             catch(android.content.pm.PackageManager.NameNotFoundException e){icon.setImageResource(R.drawable.logo);}
         }
         pick.setText(active?"已锁定":app?"更换应用":"筛选应用");
         pick.setBackground(bg(!active?PALE:SOFT,11));pick.setTextColor(!active?SEA:SUB);
-        privacy.setText(a.masked?"隐私已开":"隐私遮罩");
-        privacy.setBackground(bg(a.masked?PALE:SOFT,12));privacy.setTextColor(a.masked?SEA:SUB);
+        leading(pick,narrow?0:active?R.drawable.ui_lock:R.drawable.ui_tune,active?SUB:SEA,16);
+        privacy.setImageResource(a.masked?R.drawable.ui_mask:R.drawable.ui_eye);
+        privacy.setContentDescription(a.masked?"隐私遮罩已开启，点按关闭":"隐私遮罩已关闭，点按开启");
+        privacy.setBackground(a.masked?bg(PALE,15):surface(15));privacy.setColorFilter(a.masked?SEA:INK);
     }
     void render() {
         Trace t=current;
@@ -244,12 +237,14 @@ final class Console {
         boolean live=s.running,app=choice.app(),shared=choice.shared;
         target(live);
         action.setText(live?(s.ending?"正在结束…":"停止监控"):t==null?"开启监控":"重新开启");
-        action.setBackground(bg(live?RED:SEA,15));action.setEnabled(!s.ending);
-        save.setEnabled(!live && t!=null);save.setTextColor(save.isEnabled()?SEA:0xff87979e);
+        action.setBackground(bg(live?0xffb93639:PRIMARY,15));
+        leading(action,live?R.drawable.ui_stop:R.drawable.ui_play,WHITE,16);action.setEnabled(!s.ending);
+        save.setEnabled(!live && t!=null);save.setTextColor(save.isEnabled()?SEA:SUB);
+        leading(save,R.drawable.ui_save,save.isEnabled()?SEA:SUB,17);save.setAlpha(save.isEnabled()?1f:.64f);
         if(tab==2){showLog(s,t!=null);return;}
         if(tab==1){showDetails(s);return;}
         state.setText(t==null?"●  等待开启":!live?"●  已停止":shared?"●  仅记录活动":!s.ready?"●  建立基线中":app?"●  单应用 · 区间均速":"●  实时监控中");
-        state.setTextColor(live?MINT:DIM);
+        state.setTextColor(live?MINT:DIM);state.setBackground(bg(live?0x2433d6a1:0x20ffffff,14));
         clockView.setText(clock(s.age));
         boolean unknown=app && !s.changed;
         boolean hasRate=s.seen>0 && !unknown && !s.correction && (s.notice==null || s.notice.isEmpty());
@@ -259,8 +254,8 @@ final class Console {
         boolean valid=s.seen>0 && !unknown;
         total.setText(valid?bytes(s.totals[RX]+s.totals[TX]):"—");
         split.show(s.totals[RX],s.totals[TX]);
-        rTotal.setText("↓  "+(valid?bytes(s.totals[RX]):"—"));tTotal.setText("↑  "+(valid?bytes(s.totals[TX]):"—"));
-        String copy=app?"约每 16 秒查询一次。未上报不等于没有流量。":"点「筛选应用」可只追踪一个应用的流量和活动。";
+        rTotal.setText("↓  下载  "+(valid?bytes(s.totals[RX]):"—"));tTotal.setText("↑  上传  "+(valid?bytes(s.totals[TX]):"—"));
+        String copy=app?"约每 16 秒查询一次。未上报不等于没有流量。":"默认统计整机流量。可点「筛选应用」切换为单个应用。";
         if(shared)copy="该应用与其他应用共用 UID。无法单独区分流量，仅显示所选包名的活动事件。";
 
         else if(live && !app)copy="每秒读取整机收发计数，可从通知栏随时停止。";
@@ -302,7 +297,7 @@ final class Console {
     }
     private void showLog(ViewData s,boolean exists) {
         for(int i=0;i<4;i++){
-            types[i].setBackground(bg(i==filter?DEEP:0,10));
+            types[i].setBackground(bg(i==filter?PRIMARY:0,10));
             types[i].setTextColor(i==filter?WHITE:SUB);
         }
         erase.setEnabled(exists&&!s.running);erase.setAlpha(erase.isEnabled()?1:.42f);
@@ -311,17 +306,17 @@ final class Console {
         logAdapter.rows=s.log;logAdapter.notifyDataSetChanged();
     }
     private void showLine(Line l) {
-        String text="相对时间   +"+l.at+" ms";
+        Detail view=new Detail(l.note).item("相对时间","+"+l.at+" ms");
         if(l.kind==DATA) {
             long[] v=l.bytes;
-            text+="\n采样时长   "+l.span+" ms\n\n下载   "+v[RX]+" B\n上传   "+v[TX]+" B";
+            view.item("采样时长",l.span+" ms").item("下载",v[RX]+" B").item("上传",v[TX]+" B");
             if(current!=null && current.view(SystemClock.elapsedRealtime()-current.origin,0,0).packets)
-                text+="\n收包   "+v[RP]+"\n发包   "+v[TP];
-            if(choice.app())text+="\n\nWi-Fi   ↓ "+bytes(v[WR])+"   ↑ "+bytes(v[WT])+
-                    "\n移动   ↓ "+bytes(v[MR])+"   ↑ "+bytes(v[MT])+
-                    "\n前台   ↓ "+bytes(v[FR])+"   ↑ "+bytes(v[FT]);
+                view.item("收包 / 发包",v[RP]+" / "+v[TP]);
+            if(choice.app())view.group("下载 / 上传").item("Wi-Fi",bytes(v[WR])+" / "+bytes(v[WT]))
+                .item("移动网络",bytes(v[MR])+" / "+bytes(v[MT]))
+                .item("前台",bytes(v[FR])+" / "+bytes(v[FT]));
         }
-        new AlertDialog.Builder(a).setTitle(l.note).setMessage(text).setPositiveButton("关闭",null).show();
+        view.show();
     }
     private final class LogAdapter extends BaseAdapter {
         List<Line> rows=Collections.emptyList();
@@ -331,15 +326,20 @@ final class Console {
         public View getView(int pos,View old,ViewGroup parent) {
             LinearLayout bar=(LinearLayout)old;
             if(bar==null) {
-                bar=row();bar.setPadding(0,d(13),0,d(13));
-                TextView stamp=txt("",11,SUB,false);stamp.setTypeface(Typeface.MONOSPACE);
-                bar.addView(stamp);gap(bar,10);grow(bar,txt("",13,INK,true));
+                bar=row();bar.setPadding(0,d(12),0,d(12));
+                TextView badge=txt("",11,SUB,true);badge.setGravity(Gravity.CENTER);
+                bar.addView(badge,d(38),d(25));gap(bar,9);
+                grow(bar,txt("",13,INK,true));gap(bar,6);
+                TextView stamp=txt("",11,SUB,false);stamp.setTypeface(Typeface.MONOSPACE);bar.addView(stamp);
             }
             Line l=getItem(pos);
-            ((TextView)bar.getChildAt(0)).setText("+"+clock(l.at));
+            TextView badge=(TextView)bar.getChildAt(0);
+            badge.setText(l.kind==DATA?"流量":l.kind==ACT?"活动":"会话");
+            badge.setTextColor(l.kind==DATA?SEA:l.kind==ACT?AZURE:SUB);
+            badge.setBackground(bg(l.kind==DATA?PALE:l.kind==ACT?SKY:SOFT,8));
+            ((TextView)bar.getChildAt(4)).setText(clock(l.at));
             TextView entry=(TextView)bar.getChildAt(2);
             entry.setText(l.kind==DATA?"↓ "+bytes(l.bytes[RX])+"    ↑ "+bytes(l.bytes[TX]):l.note);
-            entry.setTextColor(l.kind==ACT?AZURE:l.kind==SYS?SUB:SEA);
             return bar;
         }
     }

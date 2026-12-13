@@ -35,11 +35,11 @@ public final class MainActivity extends Activity {
         masked=getPreferences(MODE_PRIVATE).getBoolean("privacy",false);
         setPrivacy();
         ui=new Console(this);
-        if(state!=null) ui.page(state.getInt("page",0));
+        if(state!=null){ui.filter=state.getInt("logFilter",0);ui.page(state.getInt("page",0));}
     }
     @Override protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
-        out.putInt("page",ui.tab);
+        out.putInt("page",ui.tab);out.putInt("logFilter",ui.filter);
     }
     @Override protected void onResume() {
         super.onResume(); resumed=true;
@@ -72,7 +72,8 @@ public final class MainActivity extends Activity {
             "2   点「开启监控」。单应用模式需在系统中允许「使用情况访问权限」。回到这里后再次点开启，等基线就绪，再切换到目标应用操作。\n\n"+
             "3   回到流迹或从通知栏停止。日志可按类型筛选，停止后可导出 CSV。记录仅在内存中保留，清空、开始新会话或进程退出后丢失。\n\n"+
             "可见范围   整机约每秒一次；单应用约每 16 秒查询一次 Wi-Fi 和移动网络统计。系统可能合并或延迟入账，并非逐请求追踪。活动只含系统报告的页面状态、前台服务、待机分组、快捷方式和交互标记，不含输入内容、界面文本、地址或报文。\n\n"+
-            "隐私   遮罩会隐藏已选目标并限制本窗口截图。通知一直显示监控状态。CSV 不含应用名、包名、UID 或绝对日期。")
+            "联调   首页点「SO 活动」查看原生热点，或直接点「应用联调」分析调试报告。\n\n" +
+            "隐私   点右上角的眼睛图标切换遮罩，隐藏已选目标并限制本窗口截图。通知一直显示监控状态。CSV 不含应用名、包名、UID 或绝对日期。")
             .setPositiveButton("知道了",null).show();
     }
     void select() {
